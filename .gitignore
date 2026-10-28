@@ -1,0 +1,16 @@
+.venv*/
+__pycache__/
+.pytest_cache/
+build/
+dist/
+*.egg-info
+*.part
+*.m4a
+*.mp3
+# -f original can write the uploader's own format
+*.wav
+*.flac
+*.aiff
+*.ogg
+*.info.json
+.claude/worktrees/
