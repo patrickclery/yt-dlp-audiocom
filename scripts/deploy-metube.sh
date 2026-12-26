@@ -10,13 +10,13 @@
 # web UI does and checks the saved file.
 #
 # The restart is `sudo systemctl restart metube.service`, never `docker
-# restart`: the unit runs tank-service-guard before every start (so MeTube never
-# binds an empty, unmounted /tank dir) and stops the container with a 60 s
-# timeout. The script runs the same guard first, unprivileged, so a refusal
+# restart`: the unit checks its mounts and directories before every start (so
+# MeTube never binds an empty, unmounted dir) and stops the container with a 60 s
+# timeout. The script runs the same checks first, unprivileged, so a failed one
 # stops the run while MeTube is still up. That systemctl call is the only sudo
 # it runs. When the installed file is missing or out of date it only prints the
 # one sudo install command for the user to run, and stops before any restart.
-# Its only state changes are that restart (plus the guard's journal line) and,
+# Its only state changes are that restart and,
 # with --smoke, one new download named audiocom-smoke-<mode>-<epoch>.<title> in
 # the download folder. It never deletes, moves or overwrites any file.
 #
@@ -58,10 +58,10 @@ METUBE_URL=${METUBE_URL%/}
 METUBE_DOWNLOADS=${METUBE_DOWNLOADS:-/tank/docker/metube/downloads}
 CONTAINER=metube
 SERVICE=metube.service
-# The guard and arguments of metube.service's ExecStartPre (systemctl cat metube).
-GUARD=/usr/local/bin/tank-service-guard
-GUARD_ARGS=(--mount /tank/docker --sentinel /tank/docker/metube/downloads
-  --sentinel /var/lib/docker-data/metube/state)
+# The same checks as metube.service's ExecStartPre lines, drop-ins included
+# (systemctl cat metube).
+PRE_MOUNTS=(/tank/docker /scratch)
+PRE_DIRS=(/tank/docker/metube/downloads/video /var/lib/docker-data/metube/state /scratch/metube)
 REF='https://audio.com/david-oliveira-1877766671108274/audio/rusted-pitchfork-dana-liske-uncut-version-astrayal-best'
 REF_SLUG=${REF##*/}
 # Whole word, so a lookalike such as AudioComFooIE does not count.
@@ -109,7 +109,7 @@ marker=''
 cleanup() { [[ -z "$marker" ]] || rm -f "$marker"; }
 trap cleanup EXIT
 
-for tool in docker curl jq ffprobe cmp sha256sum; do
+for tool in docker curl jq ffprobe cmp sha256sum mountpoint; do
   if ! command -v "$tool" >/dev/null 2>&1; then
     echo "FAIL: missing tool $tool"
     die
@@ -196,24 +196,28 @@ drain() {
 }
 
 restart() {  # 4) Restart through metube.service, which owns every MeTube start.
-  local before after id0 start0 id1 start1 running out rc gout note=''
+  local before after id0 start0 id1 start1 running out rc p note=''
   before=$(docker inspect -f '{{.Id}} {{.State.StartedAt}}' "$CONTAINER" 2>/dev/null || true)
   if [[ -z "$before" ]]; then
     echo "FAIL: container $CONTAINER not found"
     die
   fi
   read -r id0 start0 <<<"$before"
-  # The unit stops the container before its guard runs, so a refusal there
-  # would leave MeTube down. Run the guard first and stop here instead.
-  if [[ ! -x "$GUARD" ]]; then
-    echo "FAIL: $GUARD not found; not restarting"
-    die
-  fi
-  if ! gout=$("$GUARD" --name metube-deploy-precheck "${GUARD_ARGS[@]}" 2>&1); then
-    echo "FAIL: tank-service-guard refused, MeTube left running: ${gout//$'\n'/ }"
-    die
-  fi
-  echo "ok: tank-service-guard passed"
+  # The unit stops the container before its own checks run, so a failure there
+  # would leave MeTube down. Run them first and stop here instead.
+  for p in "${PRE_MOUNTS[@]}"; do
+    if ! mountpoint -q "$p"; then
+      echo "FAIL: $p is not mounted, MeTube left running"
+      die
+    fi
+  done
+  for p in "${PRE_DIRS[@]}"; do
+    if [[ ! -d "$p" ]]; then
+      echo "FAIL: directory $p is missing, MeTube left running"
+      die
+    fi
+  done
+  echo "ok: mounts and directories present"
   out=$(sudo systemctl restart "$SERVICE" 2>&1) && rc=0 || rc=$?
   after=$(docker inspect -f '{{.Id}} {{.State.StartedAt}} {{.State.Running}}' "$CONTAINER" 2>/dev/null || true)
   read -r id1 start1 running <<<"$after"

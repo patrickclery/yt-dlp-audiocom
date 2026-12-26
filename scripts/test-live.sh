@@ -2,7 +2,8 @@
 # Live check of the AudioComIE plugin on every pinned yt-dlp version.
 #
 # For each target venv, in a fixed order (.venv = yt-dlp 2026.10.26, then
-# .venv-metube = yt-dlp 2026.08.19, MeTube's bundled version), it checks the
+# .venv-metube = yt-dlp 2026.11.23, MeTube's bundled version, then .venv-oldest =
+# yt-dlp 2026.08.19, the oldest supported version), it checks the
 # yt-dlp version pin, fetches and verifies that version's own test harness,
 # runs the offline suite, checks that `yt-dlp -v` lists AudioComIE, runs
 # AudioComIE._TESTS through the harness's test/test_download.py, does one real
@@ -37,7 +38,8 @@ PLUGIN_RE='Extractor Plugins: .*\bAudioComIE\b'
 MIN_TESTS=3  # test_AudioCom, test_AudioCom_1, test_AudioCom_all
 TARGETS=(  # venv  yt-dlp version (= zero-padded git tag)  tag commit
   ".venv        2026.10.26 f264a6cbd1f630894da0f368df00f8aae50140e0"
-  ".venv-metube 2026.08.19 3a08beaf031ab68f966401ead017ac81fe8486cf"
+  ".venv-metube 2026.11.23 6f73a8d1664a58cdef8c25f01ffb5ab9cf730408"
+  ".venv-oldest 2026.08.19 3a08beaf031ab68f966401ead017ac81fe8486cf"
 )
 
 # Rule for every check below: capture a command's output into a variable first,

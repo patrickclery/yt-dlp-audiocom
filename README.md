@@ -4,8 +4,8 @@ A [yt-dlp](https://github.com/yt-dlp/yt-dlp) plugin extractor for audio.com
 single-track URLs (`https://audio.com/<user>/audio/<slug>`). It ships as a plugin
 only: one file, `yt_dlp_plugins/extractor/audiocom.py`, that yt-dlp (or MeTube's
 bundled yt-dlp) discovers through the `yt_dlp_plugins` namespace package. It
-targets yt-dlp 2026.10.26 (current stable) and 2026.08.19 (the version MeTube
-bundles).
+is tested on yt-dlp 2026.11.23 (the version MeTube bundles), 2026.10.26 and
+2026.08.19 (the oldest supported).
 
 ## Install
 
@@ -58,14 +58,14 @@ plugins (`RumbleChannelIE`, `RumbleEmbedIE`, `RumbleIE`), the track is extracted
 by `[AudioCom]`, and no `Error while importing` line appears.
 
 Always restart MeTube through `metube.service`, never with `docker restart`.
-The unit runs `tank-service-guard` before every start, so the container never
-binds an empty `/tank` directory while the pool is not mounted, and it stops the
+The unit checks that `/tank/docker` and `/scratch` are mounted before every
+start, so the container never binds an empty directory, and it stops the
 container with a 60 s timeout so MeTube can save its queue.
 
 `scripts/deploy-metube.sh` does the restart and these checks in one go. It
 waits for active downloads to finish first (up to `AUDIOCOM_DRAIN_TIMEOUT`
-seconds, default 300; `--force` skips the wait), runs `tank-service-guard`
-itself and stops if the guard refuses, then runs
+seconds, default 300; `--force` skips the wait), runs the
+unit's mount and directory checks itself and stops if one fails, then runs
 `sudo systemctl restart metube.service`. That is the only sudo it runs. When the
 installed file is missing or out of date it does not restart and prints the
 install command instead.
@@ -134,14 +134,16 @@ note at the top of `audiocom.py`.
 
 ## Development setup
 
-Two Python 3.11 venvs, one per supported yt-dlp version, built with
-[uv](https://docs.astral.sh/uv/) from exact pins. Both are gitignored.
+Three Python 3.11 venvs, one per supported yt-dlp version, built with
+[uv](https://docs.astral.sh/uv/) from exact pins. All are gitignored.
 
 ```sh
 uv venv .venv --python 3.11
 uv pip install --python .venv/bin/python 'yt-dlp==2026.10.26' 'pytest==9.1.1' -e .
 uv venv .venv-metube --python 3.11
-uv pip install --python .venv-metube/bin/python 'yt-dlp==2026.8.19' 'pytest==9.1.1' -e .
+uv pip install --python .venv-metube/bin/python 'yt-dlp==2026.11.23' 'pytest==9.1.1' -e .
+uv venv .venv-oldest --python 3.11
+uv pip install --python .venv-oldest/bin/python 'yt-dlp==2026.8.19' 'pytest==9.1.1' -e .
 ```
 
 The editable install (`-e .`, built with hatchling 1.32.4) puts the plugin on the
@@ -151,11 +153,12 @@ venv's path, so `.venv/bin/yt-dlp -v <url>` lists `AudioComIE` under
 ## Offline tests
 
 The offline suite replays recorded API fixtures (`tests/fixtures/`) and makes no
-network requests. Run it on both versions:
+network requests. Run it on every version:
 
 ```sh
 .venv/bin/python -m pytest -q
 .venv-metube/bin/python -m pytest -q
+.venv-oldest/bin/python -m pytest -q
 ```
 
 ## Live tests
@@ -164,10 +167,10 @@ network requests. Run it on both versions:
 scripts/test-live.sh
 ```
 
-This is the one command that proves the plugin on both pinned versions. It needs
+This is the one command that proves the plugin on every pinned version. It needs
 network access (github.com and audio.com) and writes nothing inside the repo. For
-each target, always in this order (`.venv` = 2026.10.26, then `.venv-metube` =
-2026.08.19), it prints one `ok: ...` or `FAIL: ...` line per step:
+each target, always in this order (`.venv` = 2026.10.26, `.venv-metube` =
+2026.11.23, then `.venv-oldest` = 2026.08.19), it prints one `ok: ...` or `FAIL: ...` line per step:
 
 1. The venv's interpreter exists (`FAIL: <venv> has no python` otherwise).
 2. `yt_dlp.version.__version__` equals the pinned version (`ok: yt-dlp <version>`).
@@ -195,7 +198,7 @@ each target, always in this order (`.venv` = 2026.10.26, then `.venv-metube` =
    (`ok: non-downloadable track lists no original`).
 
 A failed step never stops the run. The last line is `ALL TARGETS PASSED` (exit 0)
-only when every step passed on both venvs, and `SOME TARGETS FAILED` (exit 1)
+only when every step passed on all three venvs, and `SOME TARGETS FAILED` (exit 1)
 otherwise.
 
 Environment variables:
