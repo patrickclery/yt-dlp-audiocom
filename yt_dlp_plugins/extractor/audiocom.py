@@ -85,6 +85,13 @@ class AudioComIE(InfoExtractor):
             mimetype2ext(traverse_obj(obj, ('type', {str}))),
         ) if e in KNOWN_EXTENSIONS), None)
 
+    @staticmethod
+    def _artwork_url(value):
+        # Tracks without cover art get a stock image instead of an empty field,
+        # e.g. https://audio.com/s3/audio.com.static/placeholder/T01-S02-7-0.png
+        url = url_or_none(value)
+        return None if url and '/audio.com.static/placeholder/' in url else url
+
     def _original_requested(self):
         # The original is listed only when asked for: by name in -f (-f original,
         # -f original/ba, ...), for -F, or for interactive -f -. A generic selector
@@ -227,7 +234,7 @@ class AudioComIE(InfoExtractor):
         # author_name is '' on some tracks; fall back to the username (D-11).
         username = traverse_obj(data, ('username', {str}, filter)) or user.lower()
         # Cover art, else the uploader avatar (D-11).
-        thumbnail = traverse_obj(data, ('image', {url_or_none})) or traverse_obj(data, ('avatar', {url_or_none}))
+        thumbnail = self._artwork_url(data.get('image')) or self._artwork_url(data.get('avatar'))
 
         return {
             'id': track_id,

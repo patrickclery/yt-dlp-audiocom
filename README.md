@@ -7,6 +7,34 @@ bundled yt-dlp) discovers through the `yt_dlp_plugins` namespace package. It
 targets yt-dlp 2026.10.26 (current stable) and 2026.08.19 (the version MeTube
 bundles).
 
+## Install
+
+If yt-dlp was installed with pip, install the plugin into the same environment:
+
+```sh
+python3 -m pip install -U https://github.com/patrickclery/yt-dlp-audiocom/archive/refs/heads/master.zip
+```
+
+For any other yt-dlp install (standalone binary, distro package), put the one
+file in yt-dlp's plugin directory. On Linux and macOS:
+
+```sh
+mkdir -p ~/.config/yt-dlp/plugins/audiocom/yt_dlp_plugins/extractor
+curl -L -o ~/.config/yt-dlp/plugins/audiocom/yt_dlp_plugins/extractor/audiocom.py \
+  https://raw.githubusercontent.com/patrickclery/yt-dlp-audiocom/master/yt_dlp_plugins/extractor/audiocom.py
+```
+
+On Windows, save the file as
+`%APPDATA%\yt-dlp\plugins\audiocom\yt_dlp_plugins\extractor\audiocom.py`.
+
+Check that `yt-dlp -v` lists `AudioComIE` under `Extractor Plugins:`, then:
+
+```sh
+yt-dlp 'https://audio.com/<user>/audio/<slug>'
+```
+
+For MeTube, see below.
+
 ## MeTube
 
 MeTube loads the plugin from the host directory `/opt/metube/plugins`. The
@@ -15,7 +43,7 @@ mount it read-only into the container. Those lines are already in place, so no
 compose change and no image rebuild is needed. The plugin survives image updates
 because it lives on the host.
 
-### Install
+### Install in MeTube
 
 Run from the repo root:
 

@@ -73,6 +73,25 @@ def test_mutation_thumbnail_falls_back_to_avatar(monkeypatch):
     assert _extract_mutated(monkeypatch, data)['thumbnail'] == avatar
 
 
+PLACEHOLDER = 'https://audio.com/s3/audio.com.static/placeholder/T01-S02-7-0.png'
+
+
+def test_mutation_placeholder_image_falls_back_to_avatar(monkeypatch):
+    avatar = load_fixture(COVER_FIXTURE_ID)['audio']['image']
+    data = _reference()
+    data['audio']['image'] = PLACEHOLDER
+    data['audio']['avatar'] = avatar
+    assert _extract_mutated(monkeypatch, data)['thumbnail'] == avatar
+
+
+@pytest.mark.parametrize('avatar', ['', None, PLACEHOLDER])
+def test_mutation_placeholder_image_without_avatar_no_thumbnail(monkeypatch, avatar):
+    data = _reference()
+    data['audio']['image'] = PLACEHOLDER
+    data['audio']['avatar'] = avatar
+    assert 'thumbnail' not in _extract_mutated(monkeypatch, data)
+
+
 def test_mutation_no_stats_no_counts(monkeypatch):
     data = _reference()
     del data['audio']['stats']
